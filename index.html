@@ -1,0 +1,1834 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>정상인의 하루 — 2D 인생 방어 시뮬레이션</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #070b14; color: #f1f5f9;
+      font-family: 'Pretendard', system-ui, -apple-system, sans-serif;
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* 세로형 게임 프레임 */
+    #app {
+      position: relative;
+      width: 100%; max-width: 440px;
+      height: 100%; max-height: 900px;
+      background: #0f172a;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0,0,0,0.75);
+      border: 1px solid rgba(148,163,184,0.18);
+    }
+    @media (max-width: 460px) {
+      #app { max-width: 100vw; max-height: 100vh; border: none; }
+    }
+
+    /* 공통 화면 전환 */
+    .screen { position: absolute; inset: 0; display: none; flex-direction: column; }
+    .screen.active { display: flex; }
+
+    /* ================= 홈 화면 (세로) ================= */
+    #home-screen {
+      background: radial-gradient(circle at 50% 22%, #1e293b 0%, #0b1120 75%);
+      justify-content: space-between; padding: 36px 24px 28px;
+    }
+    .home-hero { text-align: center; margin-top: 24px; }
+    .home-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.4);
+      color: #7dd3fc; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+    }
+    .home-title {
+      font-size: 30px; font-weight: 900; margin: 14px 0 8px; line-height: 1.25;
+      background: linear-gradient(135deg, #f8fafc, #93c5fd);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .home-sub { font-size: 13px; color: #94a3b8; line-height: 1.5; }
+    .home-art {
+      margin: 22px auto 0; width: 100%; height: 110px;
+      background: linear-gradient(180deg, rgba(30,41,59,0.5), rgba(15,23,42,0.9));
+      border: 1px solid rgba(148,163,184,0.2); border-radius: 16px;
+      display: flex; align-items: center; justify-content: space-around;
+      font-size: 28px; padding: 0 12px;
+    }
+    .home-menu { display: flex; flex-direction: column; gap: 11px; margin-bottom: 12px; }
+    .menu-btn {
+      width: 100%; padding: 15px; border-radius: 14px;
+      border: 1px solid rgba(148,163,184,0.28);
+      background: #1e293b; color: #f8fafc;
+      font-size: 16px; font-weight: 800; cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .menu-btn:active { transform: scale(0.97); }
+    .menu-btn.primary {
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      border-color: #38bdf8; box-shadow: 0 6px 20px rgba(14,165,233,0.3);
+    }
+    .menu-btn.danger {
+      background: rgba(127,29,29,0.45); border-color: rgba(248,113,113,0.45); color: #fca5a5;
+    }
+    .home-foot { text-align: center; font-size: 11px; color: #64748b; }
+
+    /* ================= 인게임 레이아웃 ================= */
+    #game-screen { background: #0f172a; }
+
+    /* 상단 HUD */
+    .hud-top {
+      background: #0b1222; border-bottom: 1px solid rgba(148,163,184,0.2);
+      padding: 8px 10px 7px; z-index: 5; flex-shrink: 0;
+    }
+    .hud-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .clock-pill {
+      font-size: 13px; font-weight: 900; color: #f8fafc;
+      background: #1e293b; padding: 4px 9px; border-radius: 8px;
+      border: 1px solid rgba(148,163,184,0.25);
+    }
+    .loc-pill {
+      font-size: 12px; font-weight: 800; color: #7dd3fc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .mini-btns { display: flex; gap: 5px; }
+    .icon-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148,163,184,0.3);
+      border-radius: 8px; padding: 5px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .money-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 6px; font-size: 12px; font-weight: 800;
+    }
+    .cash-txt { color: #4ade80; }
+    .debt-txt { color: #f87171; }
+    .bars-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px;
+    }
+    .stat-box { background: #162033; padding: 4px 6px; border-radius: 7px; }
+    .stat-lbl { display: flex; justify-content: space-between; font-size: 10px; color: #cbd5e1; margin-bottom: 3px; }
+    .bar-bg { height: 6px; background: #0f172a; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.2s; }
+
+    .status-strip {
+      display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; min-height: 16px;
+    }
+    .tag {
+      font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: rgba(148,163,184,0.16); color: #cbd5e1;
+    }
+    .tag.warn { background: rgba(245,158,11,0.25); color: #fde68a; }
+    .tag.bad { background: rgba(239,68,68,0.28); color: #fca5a5; }
+    .tag.good { background: rgba(34,197,94,0.22); color: #86efac; }
+
+    /* 2D 캔버스 영역 */
+    .canvas-wrap {
+      position: relative; flex: 1; min-height: 220px; background: #111827; overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* 캔버스 위 토스트 & 상호작용 배너 */
+    #toast {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.92); border: 1px solid #38bdf8; color: #e0f2fe;
+      padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      pointer-events: none; opacity: 0; transition: opacity 0.2s;
+      max-width: 92%; text-align: center; z-index: 10; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #toast.show { opacity: 1; }
+
+    #interact-banner {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.9); border: 1.5px solid #38bdf8;
+      padding: 7px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 800;
+      color: #f8fafc; display: none; cursor: pointer; z-index: 9;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45); white-space: nowrap;
+    }
+    #interact-banner.show { display: block; }
+
+    /* 이벤트 로그 스트립 */
+    .log-box {
+      background: #090f1d; border-top: 1px solid rgba(148,163,184,0.18);
+      padding: 6px 10px; height: 54px; overflow-y: auto; flex-shrink: 0;
+      font-size: 11px; color: #94a3b8; line-height: 1.45;
+    }
+    .log-box div:first-child { color: #e2e8f0; font-weight: 700; }
+
+    /* 하단 조작부 (세로 모바일 최적화) */
+    .controls {
+      background: #0b1222; border-top: 1px solid rgba(148,163,184,0.22);
+      padding: 10px 12px 14px; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-shrink: 0;
+    }
+    .dpad { display: flex; gap: 8px; }
+    .ctrl-btn {
+      height: 54px; min-width: 64px; border-radius: 14px;
+      border: 1.5px solid rgba(148,163,184,0.35);
+      background: #1e293b; color: #f8fafc;
+      font-size: 18px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      touch-action: none;
+    }
+    .ctrl-btn:active, .ctrl-btn.pressed { background: #334155; transform: scale(0.95); }
+    .ctrl-act {
+      flex: 1; background: linear-gradient(135deg, #2563eb, #0284c7);
+      border-color: #38bdf8; font-size: 13px; padding: 0 10px;
+    }
+    .ctrl-phone {
+      min-width: 58px; background: linear-gradient(135deg, #334155, #1e293b);
+      border-color: #94a3b8; font-size: 13px; flex-direction: column; gap: 1px;
+    }
+
+    /* ================= 모달 & 오버레이 ================= */
+    .modal-bg {
+      position: absolute; inset: 0; background: rgba(2,6,23,0.78);
+      backdrop-filter: blur(5px); display: none;
+      align-items: center; justify-content: center; padding: 14px; z-index: 30;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-height: 86%; overflow-y: auto;
+      background: #0f172a; border: 1px solid rgba(148,163,184,0.32);
+      border-radius: 16px; padding: 14px;
+      box-shadow: 0 20px 45px rgba(0,0,0,0.65);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; border-bottom: 1px solid rgba(148,163,184,0.18); padding-bottom: 8px;
+    }
+    .modal-title { font-size: 15px; font-weight: 900; color: #f8fafc; }
+    .btn-close {
+      background: #1e293b; color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3);
+      border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .card {
+      background: #162033; border: 1px solid rgba(148,163,184,0.22);
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    .card h4 { margin: 0 0 4px; font-size: 13.5px; color: #f8fafc; }
+    .card p { margin: 0 0 8px; font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .act-btn {
+      flex: 1; min-width: 96px; padding: 9px 10px; border-radius: 9px;
+      border: 1px solid rgba(148,163,184,0.3); background: #1e293b; color: #f8fafc;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .act-btn.blue { background: #0284c7; border-color: #38bdf8; }
+    .act-btn.green { background: #15803d; border-color: #4ade80; }
+    .act-btn.red { background: #991b1b; border-color: #f87171; }
+    .act-btn.amber { background: #b45309; border-color: #fbbf24; }
+    .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 휴대폰 UI 탭 */
+    .phone-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+    .ptab {
+      background: #1e293b; color: #cbd5e1; border: 1px solid rgba(148,163,184,0.25);
+      border-radius: 9px; padding: 7px 4px; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .ptab.sel { background: #0284c7; color: #fff; border-color: #38bdf8; }
+
+    /* 근무 중 / 버스 이동 컷신 오버레이 */
+    #cutscene {
+      position: absolute; inset: 0; background: rgba(2,6,23,0.92);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 40; padding: 24px; text-align: center;
+    }
+    #cutscene.open { display: flex; }
+    .cut-ico { font-size: 46px; margin-bottom: 12px; }
+    .cut-title { font-size: 22px; font-weight: 900; color: #f8fafc; margin-bottom: 6px; }
+    .cut-sub { font-size: 13px; color: #94a3b8; margin-bottom: 18px; }
+    .cut-bar-bg { width: 220px; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    .cut-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #38bdf8, #4ade80); }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== 1. 세로 홈 화면 ===================== -->
+  <div id="home-screen" class="screen active">
+    <div class="home-hero">
+      <div class="home-badge">2D 횡스크롤 인생 방어 시뮬레이션</div>
+      <div class="home-title">정상인의 하루</div>
+      <div class="home-sub">
+        대출 · 마통 · 리볼빙 · 사채(주 40%) · 도박 · 알코올 · 무리한 차 할부.<br>
+        수많은 함정을 피해 평범한 회사원으로 살아남으세요.
+      </div>
+      <div class="home-art">
+        <span title="내 집">🏠</span>
+        <span title="은행">🏦</span>
+        <span title="유흥가">🍻</span>
+        <span title="자동차매장">🚗</span>
+        <span title="회사">🏢</span>
+      </div>
+    </div>
+
+    <div class="home-menu">
+      <button class="menu-btn primary" id="btn-home-start">▶ 시 작</button>
+      <button class="menu-btn" id="btn-home-save">💾 세이브 / 로드</button>
+      <button class="menu-btn" id="btn-home-settings">⚙️ 설 정</button>
+      <button class="menu-btn danger" id="btn-home-reset">🗑️ 초 기 화</button>
+    </div>
+
+    <div class="home-foot">하루 10분(=24시간) · 월~금 출근 · 월급 240만 · 월세 60만 · 사채 주 40%</div>
+  </div>
+
+  <!-- ===================== 2. 인게임 화면 ===================== -->
+  <div id="game-screen" class="screen">
+    <div class="hud-top">
+      <div class="hud-row">
+        <div class="clock-pill" id="hud-time">1일차 (월) 06:00</div>
+        <div class="loc-pill" id="hud-loc">🏠 내 집 (실내)</div>
+        <div class="mini-btns">
+          <button class="icon-btn" id="btn-map" title="구역 지도">🗺️</button>
+          <button class="icon-btn" id="btn-menu" title="메뉴/저장">☰</button>
+        </div>
+      </div>
+
+      <div class="money-row">
+        <span class="cash-txt" id="hud-cash">현금 500,000원</span>
+        <span class="debt-txt" id="hud-debt">총 빚 0원</span>
+      </div>
+
+      <div class="bars-grid">
+        <div class="stat-box">
+          <div class="stat-lbl"><span>피로도</span><b id="val-fat">10%</b></div>
+          <div class="bar-bg"><div class="bar-fill" id="bar-fat" style="width:10%;background:#f59e0b;"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl"><span>스트레스</span><b id="val-str">15%</b></div>
+          <div class="bar-bg"><div class="bar-fill" id="bar-str" style="width:15%;background:#ef4444;"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-lbl"><span>허기</span><b id="val-hun">10%</b></div>
+          <div class="bar-bg"><div class="bar-fill" id="bar-hun" style="width:10%;background:#38bdf8;"></div></div>
+        </div>
+      </div>
+
+      <div class="status-strip" id="hud-tags"></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="toast"></div>
+      <button id="interact-banner" type="button">상호작용</button>
+    </div>
+
+    <div class="log-box" id="log-box"></div>
+
+    <div class="controls">
+      <div class="dpad">
+        <button class="ctrl-btn" id="btn-left" type="button">◀</button>
+        <button class="ctrl-btn" id="btn-right" type="button">▶</button>
+      </div>
+      <button class="ctrl-btn ctrl-act" id="btn-act" type="button">상호작용</button>
+      <button class="ctrl-btn ctrl-phone" id="btn-phone" type="button">
+        <span>📱</span><span style="font-size:10px;">폰</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== 3. 공통 모달 ===================== -->
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="modal-title">제목</div>
+        <button class="btn-close" id="modal-close" type="button">닫기 ✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== 4. 근무 / 버스 컷신 ===================== -->
+  <div id="cutscene">
+    <div class="cut-ico" id="cut-ico">💼</div>
+    <div class="cut-title" id="cut-title">근무 중...</div>
+    <div class="cut-sub" id="cut-sub">09:00 → 18:00 (9시간 경과)</div>
+    <div class="cut-bar-bg"><div class="cut-bar-fill" id="cut-fill"></div></div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================================
+   1. 게임 상수 & 맵 정의 (기획서 v5)
+   - 하루 10분(600초) = 게임 24시간(1440분) → 1초 = 2.4 게임분
+   - 5개 구역 좌우 횡스크롤 총 도보 거리 ≈ 5,700px / 114px·s = 50초 = 게임 2시간
+   - 버스 정류장(주택가 ↔ 도심): 30분 / 2,800원
+============================================================================ */
+const CFG = {
+  GAME_MIN_PER_REAL_SEC: 1440 / 600, // 2.4
+  SALARY: 2400000,
+  RENT: 600000,
+  PHONE_BILL: 70000,
+  BUS_FARE: 2800,
+  BUS_MINUTES: 30,
+  CLEAN_MINUTES: 30,
+  SHARK_WEEKLY_RATE: 0.40, // 사채: 주 40% (100만원당 매주 40만원)
+  BANK_MONTHLY_RATE: 0.015,
+  REVOLVING_MONTHLY_RATE: 0.035,
+  CAR_MONTHLY_INSTALLMENT: 650000,
+  BASE_WALK_SPEED: 114, // px/s (도보 출근 약 2시간)
+  DAYS_KO: ['월','화','수','목','금','토','일']
+};
+
+const SAVE_PREFIX = 'normal_life_sim_v1_slot_';
+
+// 집 내부 (저렴한 주택 실내)
+const HOUSE_INTERIOR = {
+  id: 'house',
+  name: '🏠 내 집 (저렴한 원룸)',
+  width: 720,
+  isInterior: true,
+  spots: [
+    { id: 'bed',      x: 115, w: 96,  icon: '🛏️', label: '침대',   color: '#475569' },
+    { id: 'kitchen',  x: 270, w: 100, icon: '🍳', label: '주방',   color: '#334155' },
+    { id: 'pc',       x: 425, w: 86,  icon: '💻', label: '컴퓨터', color: '#1e3a5f' },
+    { id: 'clean',    x: 540, w: 72,  icon: '🧹', label: '청소',   color: '#3f6212' },
+    { id: 'exit',     x: 655, w: 62,  icon: '🚪', label: '현관문', color: '#78350f' },
+  ]
+};
+
+// 실외 5개 구역 (좌 → 우 연결)
+const ZONES = [
+  {
+    id: 0, name: '🏘️ 1구역: 주택가', width: 1400, ground: '#334155',
+    spots: [
+      { id: 'home_door', x: 140,  w: 110, icon: '🏠', label: '내 집',      color: '#475569' },
+      { id: 'conv_1',    x: 330,  w: 105, icon: '🏪', label: '편의점',     color: '#0369a1' },
+      { id: 'bank',      x: 525,  w: 120, icon: '🏦', label: '은행',       color: '#1d4ed8' },
+      { id: 'pcbang',    x: 715,  w: 110, icon: '🖥️', label: 'PC방',      color: '#6d28d9' },
+      { id: 'bus_home',  x: 900,  w: 92,  icon: '🚌', label: '버스정류장', color: '#0f766e' },
+      { id: 'police',    x: 1090, w: 115, icon: '🚓', label: '경찰서',     color: '#1e40af' },
+      { id: 'fire',      x: 1275, w: 115, icon: '🚒', label: '소방서',     color: '#b91c1c' },
+    ]
+  },
+  {
+    id: 1, name: '🌃 2구역: 유흥가', width: 1200, ground: '#2e1065',
+    spots: [
+      { id: 'bar',       x: 240, w: 135, icon: '🍻', label: '술집',       color: '#9d174d' },
+      { id: 'holdem',    x: 600, w: 145, icon: '🃏', label: '홀덤펍',     color: '#7e22ce' },
+      { id: 'shark',     x: 960, w: 145, icon: '💸', label: '대부업체',   color: '#991b1b' },
+    ]
+  },
+  {
+    id: 2, name: '📚 3구역: 학원 밀집지역', width: 1400, ground: '#1e293b',
+    spots: [
+      { id: 'car_shop',  x: 210,  w: 145, icon: '🚗', label: '자동차 매장', color: '#0f766e' },
+      { id: 'academy_1', x: 470,  w: 130, icon: '📖', label: '자격증 학원', color: '#2563eb' },
+      { id: 'academy_2', x: 690,  w: 130, icon: '🗣️', label: '어학 학원',  color: '#3b82f6' },
+      { id: 'cafe',      x: 950,  w: 115, icon: '☕', label: '카페',       color: '#92400e' },
+      { id: 'park',      x: 1210, w: 160, icon: '🌳', label: '공원',       color: '#15803d' },
+    ]
+  },
+  {
+    id: 3, name: '🏭 4구역: 공단', width: 1400, ground: '#27272a',
+    spots: [
+      { id: 'factory_1', x: 210,  w: 145, icon: '🏭', label: '제1공장',    color: '#52525b' },
+      { id: 'factory_2', x: 455,  w: 145, icon: '🏗️', label: '제2공장',   color: '#52525b' },
+      { id: 'carcenter', x: 750,  w: 130, icon: '🔧', label: '카센터',     color: '#b45309' },
+      { id: 'toolshop',  x: 1000, w: 120, icon: '🛠️', label: '공구점',    color: '#475569' },
+      { id: 'conv_2',    x: 1235, w: 105, icon: '🏪', label: '공단 편의점',color: '#0369a1' },
+    ]
+  },
+  {
+    id: 4, name: '🏙️ 5구역: 도심', width: 1400, ground: '#1e293b',
+    spots: [
+      { id: 'bus_city',  x: 160,  w: 96,  icon: '🚌', label: '도심 정류장', color: '#0f766e' },
+      { id: 'company',   x: 450,  w: 160, icon: '🏢', label: '내 회사',     color: '#1d4ed8' },
+      { id: 'tower_1',   x: 740,  w: 130, icon: '🏙️', label: '고층 빌딩A', color: '#334155' },
+      { id: 'tower_2',   x: 965,  w: 130, icon: '🏛️', label: '고층 빌딩B', color: '#334155' },
+      { id: 'hospital',  x: 1220, w: 145, icon: '🏥', label: '종합병원',    color: '#0284c7' },
+    ]
+  }
+];
+
+/* ============================================================================
+   2. 초기 상태 생성 & 설정
+============================================================================ */
+let settings = { timeScale: 1.0, showMealAlert: true };
+
+function createInitialState() {
+  return {
+    day: 1,                  // 1일차 = 월요일 시작
+    minute: 6 * 60,          // 06:00 기상
+    inHouse: true,           // 내 집 실내에서 시작
+    zone: 0,                 // 0~4
+    x: 140,                  // 캐릭터 X 좌표
+    dir: 1,                  // 1: 우, -1: 좌
+
+    cash: 500000,            // 초기 소지금 50만원
+    bankLoan: 0,             // 은행 대출 (일반 월 정산)
+    minusUsed: 0,            // 마이너스 통장
+    revolving: 0,            // 카드 리볼빙
+    sharkPrincipal: 0,       // 사채 원금 (주 40% 이자)
+    sharkNextDay: 8,         // 다음 사채 이자 납부일
+
+    carOwned: false,         // 무리한 차 할부 여부
+    carMonthsLeft: 0,        // 남은 할부 개월
+    carCondition: 100,       // 차량 상태
+
+    fatigue: 10,             // 피로도 (0~100)
+    stress: 15,              // 스트레스 (0~100)
+    hunger: 10,              // 허기 (0~100)
+    hoursSinceMeal: 0,       // 마지막 식사 후 경과 게임시간
+    dirtiness: 15,           // 집 오염도 (0~100)
+
+    alcAddict: 0,            // 알코올 중독 (0~100)
+    gambleAddict: 0,         // 도박 중독 (0~100)
+    specLv: 0,               // 학원 스펙 (급여 소폭 보너스)
+    credit: 750,             // 신용점수 (300~950)
+
+    workedToday: false,
+    lateCount: 0,            // 월 누적 지각 횟수 (2회 이상 페널티)
+    penaltyActive: false,
+    mealNotified: { m8: false, m12: false, m20: false },
+
+    // 휴대폰 주식/레버리지
+    stocks: [
+      { code: '삼성전선', price: 72000, prev: 72000, qty: 0, avg: 0 },
+      { code: '네오바이오', price: 28500, prev: 28500, qty: 0, avg: 0 },
+      { code: '코인퓨처', price: 100000, prev: 100000, qty: 0, avg: 0 }
+    ],
+    leveragePos: null,       // { code, side:'long'|'short', margin, lev, entryPrice }
+    logs: ['1일차 (월) 06:00 — 저렴한 원룸에서 평범한 회사원 생활이 시작되었습니다. 08:50까지 출근하세요!']
+  };
+}
+
+let S = createInitialState();
+let paused = false;
+let inGame = false;
+let currentPhoneTab = 'stock';
+let stockTickAccum = 0;
+
+/* ============================================================================
+   3. 유틸리티 함수
+============================================================================ */
+const fmtWon = n => `${Math.round(n).toLocaleString('ko-KR')}원`;
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+const dayOfWeekIdx = d => (d - 1) % 7; // 0:월 ~ 6:일
+const isWeekday = d => dayOfWeekIdx(d) < 5;
+const totalDebt = () => S.bankLoan + S.minusUsed + S.revolving + S.sharkPrincipal;
+
+function formatClock(min) {
+  const m = Math.floor(min) % 1440;
+  const hh = String(Math.floor(m / 60)).padStart(2, '0');
+  const mm = String(m % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function addLog(msg) {
+  const stamp = `${S.day}일(${CFG.DAYS_KO[dayOfWeekIdx(S.day)]}) ${formatClock(S.minute)}`;
+  S.logs.unshift(`[${stamp}] ${msg}`);
+  if (S.logs.length > 40) S.logs.pop();
+  renderLogs();
+}
+
+function renderLogs() {
+  const el = document.getElementById('log-box');
+  el.innerHTML = S.logs.slice(0, 8).map(t => `<div>${t}</div>`).join('');
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function getMoveSpeed() {
+  let spd = CFG.BASE_WALK_SPEED;
+  if (S.carOwned && !S.inHouse && S.carCondition > 10) spd *= 1.85;
+  // 일정 시간 지나면(공복 5시간+ 또는 피로 70+) 이동 속도 느려짐
+  if (S.hoursSinceMeal >= 5 || S.hunger >= 65) spd *= 0.62;
+  if (S.fatigue >= 72) spd *= 0.72;
+  if (S.alcAddict >= 50) spd *= 0.85;
+  return spd;
+}
+
+function isSlowed() {
+  return S.hoursSinceMeal >= 5 || S.hunger >= 65 || S.fatigue >= 72;
+}
+
+/* ============================================================================
+   4. 시간 진행 · 일간/주간/월간 정산
+============================================================================ */
+function advanceMinutes(mins) {
+  const prevMin = S.minute;
+  S.minute += mins;
+  const hrs = mins / 60;
+
+  S.hoursSinceMeal += hrs;
+  S.hunger = clamp(S.hunger + hrs * 10.5, 0, 100);
+  S.fatigue = clamp(S.fatigue + hrs * 5.2, 0, 100);
+  S.dirtiness = clamp(S.dirtiness + hrs * 0.9, 0, 100);
+
+  if (S.dirtiness >= 65) S.stress = clamp(S.stress + hrs * 1.6, 0, 100);
+  if (S.hunger >= 80) S.stress = clamp(S.stress + hrs * 2.2, 0, 100);
+
+  // 기본 식사 시간 알림 (08:00, 12:00, 20:00)
+  if (settings.showMealAlert) {
+    if (prevMin < 480 && S.minute >= 480 && !S.mealNotified.m8) {
+      S.mealNotified.m8 = true; showToast('🍚 08:00 아침 식사 시간입니다!');
+    }
+    if (prevMin < 720 && S.minute >= 720 && !S.mealNotified.m12) {
+      S.mealNotified.m12 = true; showToast('🍱 12:00 점심 식사 시간입니다!');
+    }
+    if (prevMin < 1200 && S.minute >= 1200 && !S.mealNotified.m20) {
+      S.mealNotified.m20 = true; showToast('🍽️ 20:00 저녁 식사 시간입니다!');
+    }
+  }
+
+  // 자정 넘김
+  while (S.minute >= 1440) {
+    S.minute -= 1440;
+    onNewDay();
+  }
+}
+
+function onNewDay() {
+  S.day += 1;
+  S.workedToday = false;
+  S.mealNotified = { m8: false, m12: false, m20: false };
+  S.dirtiness = clamp(S.dirtiness + 12, 0, 100);
+
+  // 1) 사채 주간 이자 (원금의 40% 매주 납부!)
+  if (S.sharkPrincipal > 0 && S.day >= S.sharkNextDay) {
+    const interest = Math.round(S.sharkPrincipal * CFG.SHARK_WEEKLY_RATE);
+    S.sharkNextDay = S.day + 7;
+    if (S.cash >= interest) {
+      S.cash -= interest;
+      addLog(`💸 [사채 이자] 주 40% 이자 ${fmtWon(interest)} 납부 완료.`);
+      showToast(`💸 사채 주간 이자 ${fmtWon(interest)} 출금!`);
+    } else {
+      const shortage = interest - S.cash;
+      S.cash = 0;
+      S.sharkPrincipal += shortage; // 못 낸 이자가 원금에 가산되는 악순환
+      S.stress = clamp(S.stress + 30, 0, 100);
+      S.credit = clamp(S.credit - 45, 300, 950);
+      addLog(`🚨 [사채 연체!] 이자 ${fmtWon(interest)} 미납 → 원금 가산 & 독촉 스트레스 +30`);
+      showToast(`🚨 사채 이자 연체! 원금이 불어났습니다!`);
+    }
+  }
+
+  // 2) 월간 정산 (30일 주기: 월급 240만, 월세 60만, 통신비 7만, 은행/리볼빙/차 할부)
+  if (S.day > 1 && (S.day - 1) % 30 === 0) {
+    const specBonus = S.specLv * 80000;
+    const latePenalty = S.lateCount >= 2 ? Math.round(CFG.SALARY * 0.10) : 0;
+    const netSalary = CFG.SALARY + specBonus - latePenalty;
+    S.cash += netSalary;
+
+    let bills = CFG.RENT + CFG.PHONE_BILL;
+    const bankInt = Math.round((S.bankLoan + S.minusUsed) * CFG.BANK_MONTHLY_RATE);
+    const revInt = Math.round(S.revolving * CFG.REVOLVING_MONTHLY_RATE);
+    bills += bankInt + revInt;
+
+    let carCost = 0;
+    if (S.carOwned && S.carMonthsLeft > 0) {
+      carCost = CFG.CAR_MONTHLY_INSTALLMENT;
+      S.carMonthsLeft -= 1;
+      bills += carCost;
+    }
+
+    S.cash -= bills;
+    if (S.cash < 0) {
+      // 잔액 부족 시 자동으로 마이너스 통장/연체 전환
+      S.minusUsed += Math.abs(S.cash);
+      S.cash = 0;
+      S.credit = clamp(S.credit - 35, 300, 950);
+      addLog(`⚠️ [월간 정산 적자] 부족분이 마이너스 통장으로 넘어갔습니다!`);
+    }
+
+    addLog(
+      `💰 [월급일] 급여 +${fmtWon(netSalary)}${latePenalty ? ` (지각 페널티 -${fmtWon(latePenalty)})` : ''} / ` +
+      `고정비(월세60만+통신7만+이자${fmtWon(bankInt+revInt)}${carCost ? `+차할부65만` : ''}) -${fmtWon(bills)}`
+    );
+    showToast(`💰 월급날! 순급여 ${fmtWon(netSalary)} 정산 완료`);
+    S.lateCount = 0;
+    S.penaltyActive = false;
+  }
+
+  // 3) 중독 금단 현상
+  if (S.alcAddict >= 45 || S.gambleAddict >= 45) {
+    S.stress = clamp(S.stress + 8, 0, 100);
+    addLog(`⚠️ 중독 금단 증상으로 아침부터 스트레스가 쌓입니다.`);
+  }
+}
+
+/* ============================================================================
+   5. 컷신 (근무 4초 연출 · 버스 30분 이동)
+============================================================================ */
+function runCutscene({ icon, title, sub, durationMs, onDone }) {
+  paused = true;
+  const el = document.getElementById('cutscene');
+  const fill = document.getElementById('cut-fill');
+  document.getElementById('cut-ico').textContent = icon;
+  document.getElementById('cut-title').textContent = title;
+  document.getElementById('cut-sub').textContent = sub;
+  fill.style.transition = 'none';
+  fill.style.width = '0%';
+  el.classList.add('open');
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      fill.style.transition = `width ${durationMs}ms linear`;
+      fill.style.width = '100%';
+    });
+  });
+
+  setTimeout(() => {
+    el.classList.remove('open');
+    paused = false;
+    if (onDone) onDone();
+    updateHUD();
+  }, durationMs);
+}
+
+/* ============================================================================
+   6. 상호작용 모달 시스템 (집 / 구역 건물 / 휴대폰 / 설정 / 세이브)
+============================================================================ */
+function openModal(title, html) {
+  paused = true;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-bg').classList.remove('open');
+  paused = false;
+  updateHUD();
+}
+document.getElementById('modal-close').onclick = closeModal;
+
+function payCash(cost, allowCredit = false) {
+  if (S.cash >= cost) {
+    S.cash -= cost;
+    return true;
+  }
+  if (allowCredit) {
+    const need = cost - S.cash;
+    S.cash = 0;
+    S.revolving += need;
+    addLog(`💳 잔액 부족으로 ${fmtWon(need)}이 카드 리볼빙에 누적되었습니다.`);
+    return true;
+  }
+  showToast('💸 현금이 부족합니다!');
+  return false;
+}
+
+function eatMeal(name, cost, hungerCut, stressCut = 4) {
+  if (!payCash(cost)) return;
+  S.hunger = clamp(S.hunger - hungerCut, 0, 100);
+  S.hoursSinceMeal = 0;
+  S.stress = clamp(S.stress - stressCut, 0, 100);
+  advanceMinutes(20);
+  addLog(`🍽️ ${name} 식사 완료 (-${fmtWon(cost)}). 이동 속도 정상화!`);
+  showToast(`🍽️ ${name} 맛있게 먹었습니다!`);
+  closeModal();
+}
+
+function takeBus(targetZone, targetX) {
+  if (!payCash(CFG.BUS_FARE)) return;
+  closeModal();
+  runCutscene({
+    icon: '🚌',
+    title: '버스 이동 중...',
+    sub: `${targetZone === 4 ? '주택가 → 도심(회사)' : '도심 → 주택가(집)'} · 30분 / 2,800원`,
+    durationMs: 1400,
+    onDone: () => {
+      advanceMinutes(CFG.BUS_MINUTES);
+      S.inHouse = false;
+      S.zone = targetZone;
+      S.x = targetX;
+      addLog(`🚌 버스 이동 완료 (-2,800원, 30분 경과).`);
+    }
+  });
+}
+
+function doWork() {
+  if (!isWeekday(S.day)) { showToast('오늘은 주말(휴무)입니다!'); return; }
+  if (S.workedToday) { showToast('오늘 근무는 이미 마쳤습니다!'); return; }
+  if (S.minute >= 15 * 60) { showToast('출근 시간이 너무 지났습니다!'); return; }
+
+  // 근태 판정 (08:50 컷 / 09:00 대놓고 혼남 / 지각 2회 이상 페널티)
+  let arriveMsg = '✅ 08:50 전 정상 출근! 무사히 업무를 시작합니다.';
+  if (S.minute > 9 * 60) {
+    S.lateCount += 1;
+    S.stress = clamp(S.stress + 28, 0, 100);
+    arriveMsg = `💢 [09:00 초과 지각!] 상사에게 대놓고 혼났습니다! (이번 달 지각 ${S.lateCount}회)`;
+    if (S.lateCount >= 2) {
+      S.penaltyActive = true;
+      arriveMsg += ' ⚠️ 지각 2회 이상 페널티 적용(월급 10% 감봉)!';
+    }
+  } else if (S.minute > 8 * 60 + 50) {
+    S.stress = clamp(S.stress + 12, 0, 100);
+    arriveMsg = '😓 [08:50 초과] 상사에게 한소리 들었습니다. ("다음엔 좀 일찍 와!")';
+  }
+  addLog(arriveMsg);
+  closeModal();
+
+  // 4초 근무 연출 → 18:00 퇴근 (게임시간 9시간 경과)
+  runCutscene({
+    icon: '💼',
+    title: '근무 중...',
+    sub: '09:00 ~ 18:00 사무직 근무 진행 중 (약 4초 소요)',
+    durationMs: 4000,
+    onDone: () => {
+      S.workedToday = true;
+      const targetMin = 18 * 60;
+      const diff = Math.max(60, targetMin - Math.max(S.minute, 9 * 60));
+      S.minute = targetMin;
+      S.fatigue = clamp(S.fatigue + 36, 0, 100);
+      S.stress = clamp(S.stress + 16, 0, 100);
+      // 12시 구내식당 점심 자동 반영(7,000원, 현금 부족 시 거름)
+      if (S.cash >= 7000) {
+        S.cash -= 7000;
+        S.hoursSinceMeal = 6; // 12시 식사 후 18시 기준 6시간 경과
+        S.hunger = clamp(S.hunger + 35, 0, 100);
+        addLog(`🏢 18:00 퇴근! (점심 구내식당 -7,000원 / 근무 ${Math.round(diff/60)}시간 완료)`);
+      } else {
+        S.hoursSinceMeal += 9;
+        S.hunger = clamp(S.hunger + 65, 0, 100);
+        addLog(`🏢 18:00 퇴근! (돈이 부족해 점심을 걸렀습니다...)`);
+      }
+      showToast('🌇 18:00 퇴근했습니다! 버스를 타고 귀가하세요.');
+    }
+  });
+}
+
+function doSleep() {
+  const canSleep = S.minute >= 20 * 60 || S.minute < 5 * 60 || S.fatigue >= 65;
+  if (!canSleep) {
+    showToast('😴 아직 피로하지 않습니다. (20:00 이후 또는 피로도 65% 이상 취침 가능)');
+    return;
+  }
+  closeModal();
+  runCutscene({
+    icon: '🌙',
+    title: '취침 중...',
+    sub: '기본 기상 루틴 06:00까지 숙면합니다.',
+    durationMs: 1300,
+    onDone: () => {
+      if (S.minute >= 6 * 60) {
+        onNewDay();
+      }
+      S.minute = 6 * 60; // 06:00 기상 디폴트
+      S.fatigue = 8;
+      S.stress = clamp(S.stress - 18, 0, 100);
+      S.hunger = clamp(S.hunger + 15, 0, 100);
+      addLog(`☀️ 06:00 기상! ${isWeekday(S.day) ? '평일입니다. 08:50까지 출근하세요.' : '주말입니다. 자유롭게 보내세요.'}`);
+      showToast(`☀️ ${S.day}일차 (${CFG.DAYS_KO[dayOfWeekIdx(S.day)]}) 06:00 기상!`);
+    }
+  });
+}
+
+function doClean() {
+  closeModal();
+  runCutscene({
+    icon: '🧹',
+    title: '집 청소 중...',
+    sub: '분리수거 · 청소기 · 물건 정리 (30분 소요)',
+    durationMs: 1100,
+    onDone: () => {
+      advanceMinutes(CFG.CLEAN_MINUTES);
+      S.dirtiness = 0;
+      S.fatigue = clamp(S.fatigue + 6, 0, 100);
+      S.stress = clamp(S.stress - 10, 0, 100);
+      addLog('✨ 분리수거·청소기·물건 정리 완료! 집이 깨끗해졌습니다. (30분 소요)');
+      showToast('✨ 집이 반짝반짝 깨끗해졌습니다!');
+    }
+  });
+}
+
+/* 장소별 상호작용 분기 */
+function interactSpot(spot) {
+  if (!spot) return;
+
+  // === 집 실내 ===
+  if (S.inHouse) {
+    if (spot.id === 'exit') {
+      S.inHouse = false; S.zone = 0; S.x = 140;
+      showToast('🏘️ 주택가로 나왔습니다.');
+      return;
+    }
+    if (spot.id === 'bed') {
+      openModal('🛏️ 침대 (수면)', `
+        <div class="card">
+          <h4>기본 수면 루틴: 22:00 취침 / 06:00 기상</h4>
+          <p>현재 시각: <b>${formatClock(S.minute)}</b> · 피로도: <b>${Math.round(S.fatigue)}%</b><br>
+          20:00 이후이거나 피로도가 65% 이상일 때 취침할 수 있습니다.</p>
+          <button class="act-btn blue" style="width:100%" onclick="doSleep()">🌙 잠자리에 들기 (다음 날 06:00 기상)</button>
+        </div>
+      `);
+      return;
+    }
+    if (spot.id === 'kitchen') {
+      openModal('🍳 간단한 주방', `
+        <div class="card">
+          <h4>집밥 차려 먹기 (기본 식사: 08시 / 12시 / 20시)</h4>
+          <p>식사를 거르면 이동 속도가 느려집니다. 현재 공복 경과: <b>${S.hoursSinceMeal.toFixed(1)}시간</b></p>
+          <div class="btn-row">
+            <button class="act-btn green" onclick="eatMeal('간단한 집밥', 3500, 65, 5)">🍚 집밥 (3,500원)</button>
+            <button class="act-btn" onclick="eatMeal('라면 한 그릇', 1800, 42, 2)">🍜 라면 (1,800원)</button>
+          </div>
+        </div>
+      `);
+      return;
+    }
+    if (spot.id === 'pc') {
+      openModal('💻 내 컴퓨터', `
+        <div class="card">
+          <h4>집에서 휴식 / 인터넷</h4>
+          <p>스트레스를 풀거나 휴대폰 앱처럼 온라인 금융에 접속할 수 있습니다.</p>
+          <div class="btn-row">
+            <button class="act-btn blue" onclick="advanceMinutes(40);S.stress=clamp(S.stress-14,0,100);S.fatigue=clamp(S.fatigue+5,0,100);addLog('💻 유튜브·게임으로 휴식 (40분, 스트레스 -14)');closeModal();">🎮 가볍게 휴식 (40분)</button>
+            <button class="act-btn amber" onclick="closeModal();openPhone('stock');">📱 온라인 주식/도박</button>
+          </div>
+        </div>
+      `);
+      return;
+    }
+    if (spot.id === 'clean') {
+      openModal('🧹 집 청소 (분리수거·청소기·정리)', `
+        <div class="card">
+          <h4>현재 집 오염도: ${Math.round(S.dirtiness)}%</h4>
+          <p>청소를 안 할수록 방에 쓰레기가 쌓이고 스트레스가 증가합니다.<br>분리수거, 청소기, 물건 정리를 한 번에 수행하며 <b>30분</b> 걸립니다.</p>
+          <button class="act-btn green" style="width:100%" onclick="doClean()">🧹 전부 청소하기 (30분)</button>
+        </div>
+      `);
+      return;
+    }
+  }
+
+  // === 실외 구역 건물들 ===
+  switch (spot.id) {
+    case 'home_door':
+      S.inHouse = true; S.x = 610;
+      showToast('🏠 내 집으로 들어왔습니다.');
+      break;
+
+    case 'conv_1':
+    case 'conv_2':
+      openModal(`🏪 ${spot.label}`, `
+        <div class="card">
+          <h4>간편 식사 구매</h4>
+          <p>식비는 쓰는 대로 소비됩니다. 출근길이나 퇴근길에 간단히 해결하세요.</p>
+          <div class="btn-row">
+            <button class="act-btn" onclick="eatMeal('삼각김밥+음료', 3800, 45, 2)">🍙 삼각김밥 (3,800원)</button>
+            <button class="act-btn green" onclick="eatMeal('편의점 도시락', 6200, 72, 4)">🍱 도시락 (6,200원)</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'bank':
+      openModal('🏦 시중 은행 (대출 · 마통 · 리볼빙)', `
+        <div class="card">
+          <h4>현재 은행 부채 현황 (신용점수 ${S.credit}점)</h4>
+          <p>일반 대출: <b>${fmtWon(S.bankLoan)}</b> (월 1.5%)<br>
+          마이너스 통장: <b>${fmtWon(S.minusUsed)}</b> (월 1.5%)<br>
+          카드 리볼빙: <b>${fmtWon(S.revolving)}</b> (월 3.5%)</p>
+          <div class="btn-row">
+            <button class="act-btn amber" onclick="borrowBank(2000000)">대출 +200만</button>
+            <button class="act-btn amber" onclick="borrowMinus(1000000)">마통 +100만</button>
+            <button class="act-btn red" onclick="borrowRevolving(500000)">리볼빙 +50만</button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>빚 상환하기</h4>
+          <div class="btn-row">
+            <button class="act-btn green" onclick="repayDebt('bankLoan', 1000000)">대출 100만 상환</button>
+            <button class="act-btn green" onclick="repayDebt('minusUsed', 500000)">마통 50만 상환</button>
+            <button class="act-btn green" onclick="repayDebt('revolving', 500000)">리볼빙 50만 상환</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'pcbang':
+      openModal('🖥️ PC방', `
+        <div class="card">
+          <h4>스트레스 해소 (과몰입 주의)</h4>
+          <p>1시간 2,000원. 피로도가 쌓이지만 스트레스가 빠르게 내려갑니다.</p>
+          <button class="act-btn blue" style="width:100%" onclick="if(payCash(2000)){advanceMinutes(60);S.stress=clamp(S.stress-22,0,100);S.fatigue=clamp(S.fatigue+10,0,100);addLog('🖥️ PC방 1시간 이용 (-2,000원, 스트레스 -22)');closeModal();}">🎮 1시간 이용 (2,000원 / 1시간)</button>
+        </div>
+      `);
+      break;
+
+    case 'bus_home':
+      openModal('🚌 주택가 버스 정류장', `
+        <div class="card">
+          <h4>도심(회사) 방면 급행 버스</h4>
+          <p>요금: <b>2,800원</b> · 소요 시간: <b>30분</b><br>(걸어서 가면 약 2시간이 걸립니다!)</p>
+          <button class="act-btn blue" style="width:100%" onclick="takeBus(4, 160)">🚌 도심으로 출발 (2,800원 / 30분)</button>
+        </div>
+      `);
+      break;
+
+    case 'bus_city':
+      openModal('🚌 도심 버스 정류장', `
+        <div class="card">
+          <h4>주택가(집) 방면 급행 버스</h4>
+          <p>요금: <b>2,800원</b> · 소요 시간: <b>30분</b></p>
+          <button class="act-btn blue" style="width:100%" onclick="takeBus(0, 900)">🚌 주택가로 출발 (2,800원 / 30분)</button>
+        </div>
+      `);
+      break;
+
+    case 'police':
+    case 'fire':
+      openModal(`${spot.icon} ${spot.label}`, `
+        <div class="card">
+          <h4>안전한 지역 사회</h4>
+          <p>${spot.id==='police' ? '경찰관: "불법 사채와 도박은 인생을 무너뜨립니다. 조심하세요!"' : '소방관: "집안 정리정돈과 건강 관리가 가장 중요합니다!"'}</p>
+        </div>
+      `);
+      break;
+
+    case 'bar':
+      openModal('🍻 유흥가 술집 (알코올 중독 주의)', `
+        <div class="card">
+          <h4>스트레스가 확 풀리지만 알코올 중독 위험!</h4>
+          <p>현재 알코올 중독도: <b style="color:#f87171">${Math.round(S.alcAddict)}%</b></p>
+          <div class="btn-row">
+            <button class="act-btn red" onclick="drinkBar(35000, 32, 16)">🍺 가볍게 한잔 (35,000원)</button>
+            <button class="act-btn red" onclick="drinkBar(90000, 55, 30)">🥃 폭음하기 (90,000원)</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'holdem':
+      openModal('🃏 홀덤펍 (도박 중독 주의)', `
+        <div class="card">
+          <h4>한 방 역전의 유혹 — 승률 42% (2배 배당)</h4>
+          <p>현재 도박 중독도: <b style="color:#f87171">${Math.round(S.gambleAddict)}%</b></p>
+          <div class="btn-row">
+            <button class="act-btn red" onclick="playHoldem(100000)">10만 원 베팅</button>
+            <button class="act-btn red" onclick="playHoldem(500000)">50만 원 베팅</button>
+            <button class="act-btn red" onclick="playHoldem(1000000)">100만 원 올인급</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'shark':
+      openModal('💸 대부업체 (사채 — 주 40% 살인 이자)', `
+        <div class="card" style="border-color:#ef4444;">
+          <h4>⚠️ 경고: 매주 원금의 40% 이자 납부!</h4>
+          <p>100만 원을 빌리면 <b>매주 40만 원</b>씩 빠져나갑니다.<br>
+          현재 사채 원금: <b style="color:#f87171">${fmtWon(S.sharkPrincipal)}</b> (다음 이자: ${S.sharkPrincipal>0 ? `${S.sharkNextDay}일차 / ${fmtWon(S.sharkPrincipal*0.4)}` : '없음'})</p>
+          <div class="btn-row">
+            <button class="act-btn red" onclick="borrowShark(1000000)">사채 100만 빌리기</button>
+            <button class="act-btn red" onclick="borrowShark(3000000)">사채 300만 빌리기</button>
+          </div>
+        </div>
+        <div class="card">
+          <h4>사채 원금 상환 (가장 먼저 갚아야 합니다!)</h4>
+          <div class="btn-row">
+            <button class="act-btn green" onclick="repayDebt('sharkPrincipal', 500000)">50만 상환</button>
+            <button class="act-btn green" onclick="repayDebt('sharkPrincipal', 1000000)">100만 상환</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'car_shop':
+      openModal('🚗 자동차 매장 (무리한 차 할부)', `
+        <div class="card">
+          <h4>${S.carOwned ? '현재 차량 보유 중 (이동 속도 1.85배)' : '신차 풀할부 프로모션!'}</h4>
+          <p>${S.carOwned
+            ? `남은 할부: <b>${S.carMonthsLeft}개월 (월 65만 원)</b> · 차량 상태: ${S.carCondition}%`
+            : '선수금 0원으로 당장 출고! 구역 이동이 매우 빨라지지만, <b>매달 65만 원 할부금(36개월)</b>이 고정 지출로 묶입니다.'}</p>
+          ${S.carOwned
+            ? `<button class="act-btn amber" style="width:100%" onclick="S.carOwned=false;S.carMonthsLeft=0;S.cash+=1200000;addLog('🚗 차량 중고 처분 (+120만 원, 할부 해지)');closeModal();">차량 중고 처분하기 (+120만 원)</button>`
+            : `<button class="act-btn red" style="width:100%" onclick="S.carOwned=true;S.carMonthsLeft=36;S.carCondition=100;addLog('🚗 신차 풀할부 계약! 매달 65만 원이 고정 출금됩니다.');showToast('🚗 신차 출고! 월 65만 원 할부 시작');closeModal();">무리한 풀할부 계약 (월 65만 원 × 36개월)</button>`}
+        </div>
+      `);
+      break;
+
+    case 'academy_1':
+    case 'academy_2':
+      openModal(`${spot.icon} ${spot.label}`, `
+        <div class="card">
+          <h4>건전한 자기계발 (현재 스펙 Lv.${S.specLv})</h4>
+          <p>수강료 50,000원 / 1시간. 스펙이 오르면 월급날 보너스(+8만 원/레벨)를 받습니다.</p>
+          <button class="act-btn blue" style="width:100%" onclick="if(payCash(50000)){advanceMinutes(60);S.specLv++;S.fatigue=clamp(S.fatigue+12,0,100);addLog('📖 학원 수강 완료! 스펙 Lv.'+S.specLv+' 달성 (-50,000원)');closeModal();}">📖 수강하기 (50,000원 / 1시간)</button>
+        </div>
+      `);
+      break;
+
+    case 'cafe':
+      openModal('☕ 카페', `
+        <div class="card">
+          <h4>커피 & 브런치</h4>
+          <div class="btn-row">
+            <button class="act-btn" onclick="if(payCash(5500)){advanceMinutes(25);S.stress=clamp(S.stress-12,0,100);S.fatigue=clamp(S.fatigue-8,0,100);addLog('☕ 아이스 아메리카노 (-5,500원)');closeModal();}">☕ 커피 (5,500원)</button>
+            <button class="act-btn green" onclick="eatMeal('카페 브런치', 13500, 65, 14)">🥐 브런치 (13,500원)</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'park':
+      openModal('🌳 공원 (무료 멘탈 회복)', `
+        <div class="card">
+          <h4>돈 들지 않는 가장 건전한 휴식</h4>
+          <p>30분 산책하면 돈 한 푼 쓰지 않고 스트레스를 줄일 수 있습니다.</p>
+          <button class="act-btn green" style="width:100%" onclick="advanceMinutes(30);S.stress=clamp(S.stress-15,0,100);addLog('🌳 공원 산책으로 마음을 다스렸습니다. (30분, 스트레스 -15)');closeModal();">🚶 30분 산책하기 (무료)</button>
+        </div>
+      `);
+      break;
+
+    case 'factory_1':
+    case 'factory_2':
+      openModal(`${spot.icon} ${spot.label} (단기 일당 알바)`, `
+        <div class="card">
+          <h4>현장 일당 아르바이트 (주말·여유 시간용)</h4>
+          <p>3시간 고강도 근무 → 즉시 <b>55,000원</b> 지급 (피로도 +28).</p>
+          <button class="act-btn amber" style="width:100%" onclick="advanceMinutes(180);S.cash+=55000;S.fatigue=clamp(S.fatigue+28,0,100);S.stress=clamp(S.stress+10,0,100);addLog('🏭 공단 단기 알바 완료 (+55,000원, 3시간)');closeModal();">🛠️ 3시간 일당 뛰기 (+55,000원)</button>
+        </div>
+      `);
+      break;
+
+    case 'carcenter':
+      openModal('🔧 공단 카센터', `
+        <div class="card">
+          <h4>차량 정비 및 수리</h4>
+          <p>${S.carOwned ? `현재 차량 상태: <b>${S.carCondition}%</b>` : '보유 중인 차량이 없습니다.'}</p>
+          ${S.carOwned ? `<button class="act-btn blue" style="width:100%" onclick="if(payCash(120000)){S.carCondition=100;advanceMinutes(40);addLog('🔧 카센터 정비 완료 (-120,000원)');closeModal();}">정비하기 (120,000원)</button>` : ''}
+        </div>
+      `);
+      break;
+
+    case 'toolshop':
+      openModal('🛠️ 공구점', `
+        <div class="card">
+          <h4>생활 공구 & 청소용품</h4>
+          <p>청소 키트 구매 시 집 오염도를 빠르게 관리할 수 있습니다.</p>
+          <button class="act-btn" style="width:100%" onclick="if(payCash(15000)){S.dirtiness=0;addLog('🛠️ 강력 청소용품 구매 (-15,000원, 집 오염도 0%)');closeModal();}">청소 키트 구매 (15,000원)</button>
+        </div>
+      `);
+      break;
+
+    case 'company':
+      openModal('🏢 내 회사 (평범한 사무직)', `
+        <div class="card">
+          <h4>출근 기준: 월~금 · 08:50 이전 정상 출근</h4>
+          <p>
+            • 08:50 초과: 상사에게 한소리<br>
+            • 09:00 초과: 대놓고 혼남 + 지각 기록<br>
+            • 지각 2회 이상: <b>페널티(월급 10% 감봉)</b><br>
+            • 현재 시각: <b>${formatClock(S.minute)}</b> · 이번 달 지각: <b>${S.lateCount}회</b> · 오늘 근무: <b>${S.workedToday ? '완료' : '미완료'}</b>
+          </p>
+          <button class="act-btn blue" style="width:100%" ${(!isWeekday(S.day) || S.workedToday) ? 'disabled' : ''} onclick="doWork()">
+            ${!isWeekday(S.day) ? '주말 휴무' : (S.workedToday ? '오늘 근무 완료 (퇴근)' : '💼 근무 시작 (4초 연출 → 18:00 퇴근)')}
+          </button>
+        </div>
+      `);
+      break;
+
+    case 'tower_1':
+    case 'tower_2':
+      openModal(`${spot.icon} ${spot.label} (도심 식당가)`, `
+        <div class="card">
+          <h4>직장인 점심/저녁 식당</h4>
+          <div class="btn-row">
+            <button class="act-btn green" onclick="eatMeal('국밥 한 그릇', 9500, 80, 8)">🍲 국밥 (9,500원)</button>
+            <button class="act-btn blue" onclick="eatMeal('돈까스 정식', 12000, 85, 10)">🍛 돈까스 (12,000원)</button>
+          </div>
+        </div>
+      `);
+      break;
+
+    case 'hospital':
+      openModal('🏥 도심 종합병원', `
+        <div class="card">
+          <h4>피로 회복 & 중독 치료</h4>
+          <p>알코올 중독(${Math.round(S.alcAddict)}%) · 도박 중독(${Math.round(S.gambleAddict)}%)을 치료할 수 있습니다.</p>
+          <div class="btn-row">
+            <button class="act-btn green" onclick="if(payCash(35000)){advanceMinutes(45);S.fatigue=clamp(S.fatigue-40,0,100);S.stress=clamp(S.stress-20,0,100);addLog('🏥 수액/진료 완료 (-35,000원)');closeModal();}">💉 피로 수액 (35,000원)</button>
+            <button class="act-btn blue" onclick="if(payCash(80000)){advanceMinutes(60);S.alcAddict=clamp(S.alcAddict-35,0,100);S.gambleAddict=clamp(S.gambleAddict-35,0,100);S.stress=clamp(S.stress-15,0,100);addLog('🏥 중독 상담 치료 (-80,000원)');closeModal();}">🧠 중독 치료 (80,000원)</button>
+          </div>
+        </div>
+      `);
+      break;
+  }
+}
+
+/* 금융/유흥 헬퍼 함수 (전역 등록) */
+window.doSleep = doSleep;
+window.doClean = doClean;
+window.doWork = doWork;
+window.eatMeal = eatMeal;
+window.takeBus = takeBus;
+window.advanceMinutes = advanceMinutes;
+window.payCash = payCash;
+window.clamp = clamp;
+window.addLog = addLog;
+window.closeModal = closeModal;
+
+window.borrowBank = amt => {
+  if (S.credit < 500) { showToast('신용점수가 낮아 은행 대출이 거절되었습니다!'); return; }
+  S.bankLoan += amt; S.cash += amt; S.credit = clamp(S.credit - 15, 300, 950);
+  addLog(`🏦 은행 대출 +${fmtWon(amt)} (월 이자 정산)`);
+  showToast(`🏦 ${fmtWon(amt)} 입금 완료`);
+  closeModal();
+};
+window.borrowMinus = amt => {
+  S.minusUsed += amt; S.cash += amt; S.credit = clamp(S.credit - 20, 300, 950);
+  addLog(`💳 마이너스 통장 +${fmtWon(amt)} 인출`);
+  showToast(`💳 마통 ${fmtWon(amt)} 사용`);
+  closeModal();
+};
+window.borrowRevolving = amt => {
+  S.revolving += amt; S.cash += amt; S.credit = clamp(S.credit - 25, 300, 950);
+  addLog(`⚠️ 카드 리볼빙 +${fmtWon(amt)} (고금리 월 3.5%)`);
+  showToast(`⚠️ 리볼빙 ${fmtWon(amt)} 실행`);
+  closeModal();
+};
+window.borrowShark = amt => {
+  if (S.sharkPrincipal === 0) S.sharkNextDay = S.day + 7;
+  S.sharkPrincipal += amt; S.cash += amt; S.credit = clamp(S.credit - 50, 300, 950);
+  addLog(`💸 [사채 계약] +${fmtWon(amt)} — 매주 40%(${fmtWon(S.sharkPrincipal*0.4)}) 납부 시작!`);
+  showToast(`💸 사채 ${fmtWon(amt)} 입금! 매주 40% 이자 주의!`);
+  closeModal();
+};
+window.repayDebt = (key, amt) => {
+  if (S[key] <= 0) { showToast('갚을 원금이 없습니다.'); return; }
+  const pay = Math.min(S[key], amt);
+  if (!payCash(pay)) return;
+  S[key] -= pay;
+  S.credit = clamp(S.credit + 10, 300, 950);
+  addLog(`✅ 부채 상환 완료 (-${fmtWon(pay)})`);
+  showToast(`✅ ${fmtWon(pay)} 상환 완료!`);
+  closeModal();
+};
+window.drinkBar = (cost, stressDown, alcUp) => {
+  if (!payCash(cost)) return;
+  advanceMinutes(60);
+  S.stress = clamp(S.stress - stressDown, 0, 100);
+  S.alcAddict = clamp(S.alcAddict + alcUp, 0, 100);
+  S.fatigue = clamp(S.fatigue + 15, 0, 100);
+  addLog(`🍻 술집 음주 (-${fmtWon(cost)}, 스트레스 -${stressDown}, 알코올 중독 +${alcUp}%)`);
+  closeModal();
+};
+window.playHoldem = bet => {
+  if (!payCash(bet)) return;
+  advanceMinutes(35);
+  S.gambleAddict = clamp(S.gambleAddict + 14, 0, 100);
+  if (Math.random() < 0.42) {
+    S.cash += bet * 2;
+    S.stress = clamp(S.stress - 15, 0, 100);
+    addLog(`🃏 홀덤 승리! +${fmtWon(bet)} 획득 (도박 중독 +14%)`);
+    showToast(`🃏 홀덤 승리! ${fmtWon(bet*2)} 수령!`);
+  } else {
+    S.stress = clamp(S.stress + 22, 0, 100);
+    addLog(`🃏 홀덤 패배... -${fmtWon(bet)} 손실 (도박 중독 +14%)`);
+    showToast(`💸 홀덤 패배! ${fmtWon(bet)}을 잃었습니다.`);
+  }
+  closeModal();
+};
+
+/* ============================================================================
+   7. 휴대폰 시스템 (주식·레버리지 / 인터넷 도박 / 모바일 대출 / 가계부)
+============================================================================ */
+function tickStocks() {
+  for (const st of S.stocks) {
+    st.prev = st.price;
+    const vol = st.code === '코인퓨처' ? 0.08 : 0.035;
+    const pct = (Math.random() - 0.495) * 2 * vol;
+    st.price = Math.max(2000, Math.round(st.price * (1 + pct) / 100) * 100);
+  }
+  // 레버리지 강제 청산 체크
+  if (S.leveragePos) {
+    const pos = S.leveragePos;
+    const st = S.stocks.find(x => x.code === pos.code);
+    const diffPct = (st.price - pos.entryPrice) / pos.entryPrice * (pos.side === 'long' ? 1 : -1);
+    const pnl = Math.round(pos.margin * pos.lev * diffPct);
+    if (pos.margin + pnl <= 0) {
+      addLog(`💥 [레버리지 청산!] ${pos.code} ${pos.lev}배 포지션이 강제 청산되어 ${fmtWon(pos.margin)}이 증발했습니다!`);
+      showToast('💥 레버리지 강제 청산! 증거금 전액 손실!');
+      S.stress = clamp(S.stress + 32, 0, 100);
+      S.leveragePos = null;
+    }
+  }
+}
+
+window.openPhone = (tab = currentPhoneTab) => {
+  currentPhoneTab = tab;
+  let content = `
+    <div class="phone-tabs">
+      <button class="ptab ${tab==='stock'?'sel':''}" onclick="openPhone('stock')">📈 주식/레버</button>
+      <button class="ptab ${tab==='gamble'?'sel':''}" onclick="openPhone('gamble')">🎰 도박앱</button>
+      <button class="ptab ${tab==='loan'?'sel':''}" onclick="openPhone('loan')">💳 급전대출</button>
+      <button class="ptab ${tab==='ledger'?'sel':''}" onclick="openPhone('ledger')">📒 가계부</button>
+    </div>
+  `;
+
+  if (tab === 'stock') {
+    content += S.stocks.map((st, i) => {
+      const diff = st.price - st.prev;
+      const col = diff >= 0 ? '#f87171' : '#60a5fa';
+      return `
+        <div class="card">
+          <h4>${st.code} <span style="color:${col};float:right;">${fmtWon(st.price)} (${diff>=0?'+':''}${diff.toLocaleString()})</span></h4>
+          <p>보유: ${st.qty}주 (평단 ${fmtWon(st.avg)})</p>
+          <div class="btn-row">
+            <button class="act-btn blue" onclick="buyStock(${i}, 1)">1주 매수</button>
+            <button class="act-btn blue" onclick="buyStock(${i}, 5)">5주 매수</button>
+            <button class="act-btn green" onclick="sellStock(${i})">전량 매도</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    if (S.leveragePos) {
+      const p = S.leveragePos;
+      const st = S.stocks.find(x => x.code === p.code);
+      const diffPct = (st.price - p.entryPrice) / p.entryPrice * (p.side === 'long' ? 1 : -1);
+      const pnl = Math.round(p.margin * p.lev * diffPct);
+      content += `
+        <div class="card" style="border-color:#f59e0b;">
+          <h4>⚡ 진행 중 레버리지 (${p.code} ${p.side==='long'?'롱':'숏'} ${p.lev}배)</h4>
+          <p>증거금: ${fmtWon(p.margin)} · 현재 손익: <b style="color:${pnl>=0?'#4ade80':'#f87171'}">${pnl>=0?'+':''}${fmtWon(pnl)}</b></p>
+          <button class="act-btn amber" style="width:100%" onclick="closeLeverage()">포지션 종료 (정산)</button>
+        </div>
+      `;
+    } else {
+      content += `
+        <div class="card" style="border-color:#ef4444;">
+          <h4>⚡ 고배율 레버리지 (코인퓨처 10배 — 청산 주의)</h4>
+          <p>30만 원 증거금으로 10배 배팅. 반대 방향으로 10% 움직이면 즉시 청산!</p>
+          <div class="btn-row">
+            <button class="act-btn red" onclick="openLeverage('long', 300000, 10)">📈 10배 롱 (30만)</button>
+            <button class="act-btn red" onclick="openLeverage('short', 300000, 10)">📉 10배 숏 (30만)</button>
+          </div>
+        </div>
+      `;
+    }
+  } else if (tab === 'gamble') {
+    content += `
+      <div class="card" style="border-color:#ef4444;">
+        <h4>🎰 불법 인터넷 도박 (사다리 · 홀짝)</h4>
+        <p>24시간 스마트폰으로 베팅 가능. 중독 시 멘탈이 무너집니다. (현재 도박중독: <b>${Math.round(S.gambleAddict)}%</b>)</p>
+        <div class="btn-row">
+          <button class="act-btn red" onclick="playNetGamble(50000, 2, 0.44)">5만 원 (2배)</button>
+          <button class="act-btn red" onclick="playNetGamble(200000, 2, 0.44)">20만 원 (2배)</button>
+          <button class="act-btn red" onclick="playNetGamble(300000, 5, 0.16)">30만 원 (5배)</button>
+        </div>
+      </div>
+    `;
+  } else if (tab === 'loan') {
+    content += `
+      <div class="card">
+        <h4>💳 비대면 모바일 급전 대출</h4>
+        <p>클릭 한 번으로 즉시 입금되지만, 이자가 눈덩이처럼 불어납니다.</p>
+        <div class="btn-row">
+          <button class="act-btn amber" onclick="borrowMinus(500000);openPhone('loan')">모바일 마통 +50만</button>
+          <button class="act-btn amber" onclick="borrowRevolving(500000);openPhone('loan')">카드 리볼빙 +50만</button>
+          <button class="act-btn red" onclick="borrowShark(1000000);openPhone('loan')">불법 사채 +100만(주40%)</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const daysToPay = 30 - ((S.day - 1) % 30);
+    content += `
+      <div class="card">
+        <h4>📒 내 가계부 & 고정 지출 요약</h4>
+        <p>
+          • 보유 현금: <b style="color:#4ade80">${fmtWon(S.cash)}</b><br>
+          • 다음 월급/고정비 정산: <b>${daysToPay}일 후</b> (월급 240만 / 월세 60만 / 통신비 7만)<br>
+          • 은행 대출: ${fmtWon(S.bankLoan)} / 마통: ${fmtWon(S.minusUsed)} / 리볼빙: ${fmtWon(S.revolving)}<br>
+          • 사채 원금: <b style="color:#f87171">${fmtWon(S.sharkPrincipal)}</b> ${S.sharkPrincipal>0 ? `(주 40% = ${fmtWon(S.sharkPrincipal*0.4)}, ${S.sharkNextDay}일차 납부)` : ''}<br>
+          • 차량 할부: ${S.carOwned ? `월 65만 원 (${S.carMonthsLeft}개월 남음)` : '없음'}<br>
+          • 신용점수: <b>${S.credit}점</b> · 스펙: <b>Lv.${S.specLv}</b> · 이번 달 지각: <b>${S.lateCount}회</b>
+        </p>
+      </div>
+    `;
+  }
+  openModal('📱 내 스마트폰', content);
+};
+
+window.buyStock = (idx, qty) => {
+  const st = S.stocks[idx];
+  const cost = st.price * qty;
+  if (!payCash(cost)) return;
+  st.avg = Math.round((st.avg * st.qty + cost) / (st.qty + qty));
+  st.qty += qty;
+  addLog(`📈 ${st.code} ${qty}주 매수 (-${fmtWon(cost)})`);
+  openPhone('stock');
+};
+window.sellStock = idx => {
+  const st = S.stocks[idx];
+  if (st.qty <= 0) { showToast('보유 주식이 없습니다.'); return; }
+  const val = st.price * st.qty;
+  S.cash += val;
+  addLog(`📈 ${st.code} ${st.qty}주 전량 매도 (+${fmtWon(val)})`);
+  st.qty = 0; st.avg = 0;
+  openPhone('stock');
+};
+window.openLeverage = (side, margin, lev) => {
+  if (!payCash(margin)) return;
+  const st = S.stocks[2];
+  S.leveragePos = { code: st.code, side, margin, lev, entryPrice: st.price };
+  S.gambleAddict = clamp(S.gambleAddict + 8, 0, 100);
+  addLog(`⚡ ${st.code} ${lev}배 ${side==='long'?'롱':'숏'} 진입 (증거금 ${fmtWon(margin)})`);
+  openPhone('stock');
+};
+window.closeLeverage = () => {
+  if (!S.leveragePos) return;
+  const p = S.leveragePos;
+  const st = S.stocks.find(x => x.code === p.code);
+  const diffPct = (st.price - p.entryPrice) / p.entryPrice * (p.side === 'long' ? 1 : -1);
+  const pnl = Math.round(p.margin * p.lev * diffPct);
+  const payout = Math.max(0, p.margin + pnl);
+  S.cash += payout;
+  addLog(`⚡ 레버리지 정산 완료 (${pnl>=0?'+':''}${fmtWon(pnl)})`);
+  S.leveragePos = null;
+  openPhone('stock');
+};
+window.playNetGamble = (bet, mult, winRate) => {
+  if (!payCash(bet)) return;
+  S.gambleAddict = clamp(S.gambleAddict + 12, 0, 100);
+  if (Math.random() < winRate) {
+    S.cash += bet * mult;
+    addLog(`🎰 인터넷 도박 적중! +${fmtWon(bet*(mult-1))}`);
+    showToast(`🎰 적중! ${fmtWon(bet*mult)} 입금!`);
+  } else {
+    S.stress = clamp(S.stress + 18, 0, 100);
+    addLog(`🎰 인터넷 도박 탕진... -${fmtWon(bet)}`);
+    showToast(`💸 탕진! ${fmtWon(bet)} 손실!`);
+  }
+  openPhone('gamble');
+};
+
+/* ============================================================================
+   8. 세이브 / 로드 / 설정 / 초기화 / 구역 지도 모달
+============================================================================ */
+function openSaveLoadModal(fromHome = false) {
+  let html = '';
+  for (let i = 0; i < 3; i++) {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(SAVE_PREFIX + i) || 'null'); } catch (_) {}
+    html += `
+      <div class="card">
+        <h4>슬롯 ${i + 1} ${raw ? `— ${raw.day}일차(${CFG.DAYS_KO[dayOfWeekIdx(raw.day)]}) ${formatClock(raw.minute)}` : '— 비어 있음'}</h4>
+        <p>${raw ? `현금 ${fmtWon(raw.cash)} · 총 빚 ${fmtWon(raw.bankLoan+raw.minusUsed+raw.revolving+raw.sharkPrincipal)}` : '저장된 데이터가 없습니다.'}</p>
+        <div class="btn-row">
+          ${!fromHome ? `<button class="act-btn blue" onclick="saveSlot(${i})">💾 여기 저장</button>` : ''}
+          <button class="act-btn green" ${!raw ? 'disabled' : ''} onclick="loadSlot(${i})">📂 불러오기</button>
+        </div>
+      </div>
+    `;
+  }
+  openModal('💾 세이브 / 로드', html);
+}
+
+window.saveSlot = idx => {
+  try {
+    localStorage.setItem(SAVE_PREFIX + idx, JSON.stringify(S));
+    showToast(`💾 슬롯 ${idx + 1}에 저장되었습니다!`);
+    openSaveLoadModal(false);
+  } catch (e) { showToast('저장에 실패했습니다.'); }
+};
+
+window.loadSlot = idx => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SAVE_PREFIX + idx) || 'null');
+    if (!raw) return;
+    S = Object.assign(createInitialState(), raw);
+    showScreen('game-screen');
+    inGame = true;
+    closeModal();
+    renderLogs();
+    showToast(`📂 슬롯 ${idx + 1} 불러오기 완료!`);
+  } catch (e) { showToast('불러오기에 실패했습니다.'); }
+};
+
+function openSettingsModal() {
+  openModal('⚙️ 설정', `
+    <div class="card">
+      <h4>시간 흐름 배속 (기본 1.0x = 하루 10분)</h4>
+      <div class="btn-row">
+        <button class="act-btn ${settings.timeScale===1?'blue':''}" onclick="settings.timeScale=1;openSettingsModal()">1.0x (기본 10분)</button>
+        <button class="act-btn ${settings.timeScale===2?'blue':''}" onclick="settings.timeScale=2;openSettingsModal()">2.0x (빠르게)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h4>식사 시간(8/12/20시) 알림</h4>
+      <button class="act-btn ${settings.showMealAlert?'green':''}" style="width:100%" onclick="settings.showMealAlert=!settings.showMealAlert;openSettingsModal()">
+        알림: ${settings.showMealAlert ? '켜짐 ON' : '꺼짐 OFF'}
+      </button>
+    </div>
+    ${inGame ? `<button class="act-btn red" style="width:100%;margin-top:6px;" onclick="closeModal();inGame=false;showScreen('home-screen')">🏠 홈 화면으로 나가기</button>` : ''}
+  `);
+}
+window.openSettingsModal = openSettingsModal;
+
+function openResetModal() {
+  openModal('🗑️ 데이터 초기화', `
+    <div class="card" style="border-color:#ef4444;">
+      <h4>모든 세이브 슬롯을 초기화할까요?</h4>
+      <p>저장된 1~3번 슬롯과 진행 상황이 모두 삭제되며 복구할 수 없습니다.</p>
+      <div class="btn-row">
+        <button class="act-btn" onclick="closeModal()">취소</button>
+        <button class="act-btn red" onclick="for(let i=0;i<3;i++)localStorage.removeItem('${SAVE_PREFIX}'+i);S=createInitialState();showToast('🗑️ 초기화 완료!');closeModal();">초기화 실행</button>
+      </div>
+    </div>
+  `);
+}
+
+function openMapModal() {
+  openModal('🗺️ 전체 2D 구역 안내 (좌 ↔ 우 연결)', `
+    <div class="card">
+      <h4>현재 위치: ${S.inHouse ? HOUSE_INTERIOR.name : ZONES[S.zone].name}</h4>
+      <p>
+        <b>1구역 주택가:</b> 내 집 → 편의점 → 은행 → PC방 → 🚌정류장 → 경찰서 → 소방서<br>
+        <b>2구역 유흥가:</b> 술집 → 홀덤펍 → 대부업체(사채 주40%)<br>
+        <b>3구역 학원가:</b> 자동차 매장 → 자격증/어학 학원 → 카페 → 공원<br>
+        <b>4구역 공단:</b> 제1·2공장 → 카센터 → 공구점 → 편의점<br>
+        <b>5구역 도심:</b> 🚌정류장 → 내 회사 → 고층 빌딩 → 종합병원
+      </p>
+      <p style="color:#7dd3fc;">※ 좌우로 끝까지 걸어가면 다음 구역으로 이어집니다. (주택가↔도심 도보 약 2시간 / 버스 30분)</p>
+    </div>
+  `);
+}
+
+function openInGameMenu() {
+  openModal('☰ 게임 메뉴', `
+    <div class="btn-row" style="flex-direction:column;gap:8px;">
+      <button class="act-btn blue" onclick="openSaveLoadModal(false)">💾 세이브 / 로드</button>
+      <button class="act-btn" onclick="openSettingsModal()">⚙️ 설정</button>
+      <button class="act-btn red" onclick="openResetModal()">🗑️ 초기화</button>
+      <button class="act-btn" onclick="closeModal();inGame=false;showScreen('home-screen')">🏠 홈 화면으로</button>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   9. 화면 전환 & 버튼 이벤트 연결
+============================================================================ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+}
+
+document.getElementById('btn-home-start').onclick = () => {
+  S = createInitialState();
+  inGame = true;
+  paused = false;
+  showScreen('game-screen');
+  resizeCanvas();
+  renderLogs();
+  updateHUD();
+  showToast('월요일 아침 06:00! 08:50까지 출근하세요.');
+};
+document.getElementById('btn-home-save').onclick = () => openSaveLoadModal(true);
+document.getElementById('btn-home-settings').onclick = openSettingsModal;
+document.getElementById('btn-home-reset').onclick = openResetModal;
+
+document.getElementById('btn-map').onclick = openMapModal;
+document.getElementById('btn-menu').onclick = openInGameMenu;
+document.getElementById('btn-phone').onclick = () => openPhone();
+
+/* 좌우 이동 & 상호작용 입력 */
+const input = { left: false, right: false };
+let nearestSpot = null;
+
+function bindHold(id, key) {
+  const el = document.getElementById(id);
+  const start = e => { e.preventDefault(); input[key] = true; el.classList.add('pressed'); };
+  const stop = () => { input[key] = false; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', stop);
+  el.addEventListener('pointercancel', stop);
+  el.addEventListener('pointerleave', stop);
+}
+bindHold('btn-left', 'left');
+bindHold('btn-right', 'right');
+
+document.getElementById('btn-act').onclick = () => { if (!paused && nearestSpot) interactSpot(nearestSpot); };
+document.getElementById('interact-banner').onclick = () => { if (!paused && nearestSpot) interactSpot(nearestSpot); };
+
+addEventListener('keydown', e => {
+  if (!inGame) return;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = true;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = true;
+  if ((e.code === 'Space' || e.code === 'KeyE') && !paused && nearestSpot) {
+    e.preventDefault(); interactSpot(nearestSpot);
+  }
+  if (e.code === 'KeyP' && !paused) openPhone();
+  if (e.code === 'Escape') closeModal();
+});
+addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') input.right = false;
+});
+
+/* ============================================================================
+   10. HUD 업데이트 & 2D 횡스크롤 캔버스 렌더링
+============================================================================ */
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let cw = 400, ch = 300;
+
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  cw = canvas.width = wrap.clientWidth || 400;
+  ch = canvas.height = wrap.clientHeight || 300;
+}
+addEventListener('resize', resizeCanvas);
+
+function updateHUD() {
+  document.getElementById('hud-time').textContent =
+    `${S.day}일차 (${CFG.DAYS_KO[dayOfWeekIdx(S.day)]}) ${formatClock(S.minute)}`;
+  document.getElementById('hud-loc').textContent = S.inHouse ? HOUSE_INTERIOR.name : ZONES[S.zone].name;
+  document.getElementById('hud-cash').textContent = `현금 ${fmtWon(S.cash)}`;
+  document.getElementById('hud-debt').textContent = `총 빚 ${fmtWon(totalDebt())}`;
+
+  document.getElementById('val-fat').textContent = `${Math.round(S.fatigue)}%`;
+  document.getElementById('bar-fat').style.width = `${S.fatigue}%`;
+  document.getElementById('val-str').textContent = `${Math.round(S.stress)}%`;
+  document.getElementById('bar-str').style.width = `${S.stress}%`;
+  document.getElementById('val-hun').textContent = `${Math.round(S.hunger)}%`;
+  document.getElementById('bar-hun').style.width = `${S.hunger}%`;
+
+  const tags = [];
+  if (isSlowed()) tags.push(`<span class="tag warn">🐢 이속 저하</span>`);
+  if (S.carOwned) tags.push(`<span class="tag good">🚗 차 보유(할부)</span>`);
+  if (S.dirtiness >= 55) tags.push(`<span class="tag warn">🗑️ 집 더러움 ${Math.round(S.dirtiness)}%</span>`);
+  if (S.sharkPrincipal > 0) tags.push(`<span class="tag bad">💸 사채 주40%</span>`);
+  if (S.alcAddict >= 30) tags.push(`<span class="tag bad">🍺 알코올 ${Math.round(S.alcAddict)}%</span>`);
+  if (S.gambleAddict >= 30) tags.push(`<span class="tag bad">🃏 도박 ${Math.round(S.gambleAddict)}%</span>`);
+  if (S.penaltyActive) tags.push(`<span class="tag bad">💢 지각 페널티</span>`);
+  if (isWeekday(S.day) && !S.workedToday && S.minute < 540) {
+    tags.push(`<span class="tag">⏰ 08:50 출근</span>`);
+  }
+  document.getElementById('hud-tags').innerHTML = tags.join('');
+}
+
+function getSkyGradient() {
+  if (S.inHouse) return ['#1e293b', '#0f172a'];
+  const h = S.minute / 60;
+  if (h >= 5 && h < 8) return ['#1e3a8a', '#f97316'];    // 아침 노을
+  if (h >= 8 && h < 17) return ['#0284c7', '#7dd3fc'];   // 낮
+  if (h >= 17 && h < 20) return ['#312e81', '#ea580c'];  // 저녁 노을
+  return ['#020617', '#1e1b4b'];                         // 밤
+}
+
+let walkCycle = 0;
+function renderScene() {
+  ctx.clearRect(0, 0, cw, ch);
+  const map = S.inHouse ? HOUSE_INTERIOR : ZONES[S.zone];
+  const groundY = ch - 58;
+
+  // 하늘 / 벽지 배경
+  const [c1, c2] = getSkyGradient();
+  const grad = ctx.createLinearGradient(0, 0, 0, groundY);
+  grad.addColorStop(0, c1); grad.addColorStop(1, c2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, cw, groundY);
+
+  // 카메라 X (플레이어 추적)
+  const camX = clamp(S.x - cw / 2, 0, Math.max(0, map.width - cw));
+
+  ctx.save();
+  ctx.translate(-camX, 0);
+
+  // 바닥 / 도로
+  ctx.fillStyle = S.inHouse ? '#473626' : map.ground;
+  ctx.fillRect(0, groundY, map.width, ch - groundY);
+  ctx.fillStyle = S.inHouse ? '#6b4f35' : '#475569';
+  ctx.fillRect(0, groundY, map.width, 6);
+
+  if (!S.inHouse) {
+    // 도로 중앙 점선
+    ctx.fillStyle = 'rgba(250,204,21,0.55)';
+    for (let x = 20; x < map.width; x += 64) ctx.fillRect(x, groundY + 28, 30, 4);
+  }
+
+  // 집 실내: 오염도에 따라 바닥 쓰레기/먼지 시각 표시
+  if (S.inHouse && S.dirtiness > 18) {
+    const trashCount = Math.floor(S.dirtiness / 14);
+    const trashSpots = [190, 235, 345, 390, 485, 515, 580];
+    ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < Math.min(trashCount, trashSpots.length); i++) {
+      ctx.fillText(i % 2 === 0 ? '🗑️' : '💨', trashSpots[i], groundY - 4);
+    }
+  }
+
+  // 건물 / 가구 그리기
+  for (const sp of map.spots) {
+    const bh = S.inHouse ? 76 : (sp.id.startsWith('tower') || sp.id === 'company' ? 165 : 115);
+    const bx = sp.x - sp.w / 2;
+    const by = groundY - bh;
+
+    // 건물 본체
+    ctx.fillStyle = sp.color;
+    ctx.fillRect(bx, by, sp.w, bh);
+    ctx.strokeStyle = (nearestSpot && nearestSpot.id === sp.id) ? '#38bdf8' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = (nearestSpot && nearestSpot.id === sp.id) ? 3 : 1.5;
+    ctx.strokeRect(bx, by, sp.w, bh);
+
+    // 창문 디테일 (실외 건물)
+    if (!S.inHouse && bh >= 110) {
+      ctx.fillStyle = (S.minute >= 19 * 60 || S.minute < 6 * 60) ? 'rgba(254,240,138,0.75)' : 'rgba(186,230,253,0.45)';
+      for (let wy = by + 32; wy < groundY - 30; wy += 24) {
+        for (let wx = bx + 14; wx < bx + sp.w - 22; wx += 26) {
+          ctx.fillRect(wx, wy, 14, 13);
+        }
+      }
+    }
+
+    // 간판 & 아이콘
+    ctx.fillStyle = 'rgba(15,23,42,0.86)';
+    ctx.fillRect(bx + 4, by + 6, sp.w - 8, 20);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sp.label, sp.x, by + 20);
+
+    ctx.font = '24px sans-serif';
+    ctx.fillText(sp.icon, sp.x, groundY - 14);
+  }
+
+  // 좌/우 구역 이동 표지판 (실외)
+  if (!S.inHouse) {
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = '#fde68a';
+    if (S.zone > 0) {
+      ctx.textAlign = 'left';
+      ctx.fillText(`◀ ${ZONES[S.zone - 1].name.split(': ')[1]}`, 12, groundY - 12);
+    }
+    if (S.zone < ZONES.length - 1) {
+      ctx.textAlign = 'right';
+      ctx.fillText(`${ZONES[S.zone + 1].name.split(': ')[1]} ▶`, map.width - 12, groundY - 12);
+    }
+  }
+
+  // 플레이어 캐릭터 (2D 횡스크롤 직장인)
+  const bob = Math.abs(Math.sin(walkCycle)) * 4;
+  const px = S.x, py = groundY;
+
+  // 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(px, py + 2, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+  if (S.carOwned && !S.inHouse && S.carCondition > 10) {
+    // 차량 탑승 표현
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(px - 24, py - 24, 48, 18);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(px - 14, py - 34, 28, 11);
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(px - 14, py - 5, 6, 0, Math.PI*2); ctx.arc(px + 14, py - 5, 6, 0, Math.PI*2); ctx.fill();
+  } else {
+    // 다리
+    const legSwing = Math.sin(walkCycle) * 7;
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(px, py - 18 - bob); ctx.lineTo(px + legSwing, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py - 18 - bob); ctx.lineTo(px - legSwing, py); ctx.stroke();
+    // 정장 몸통
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(px - 8, py - 38 - bob, 16, 21);
+    // 넥타이
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(px - 1.5, py - 36 - bob, 3, 12);
+    // 머리
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath(); ctx.arc(px, py - 46 - bob, 9, 0, Math.PI * 2); ctx.fill();
+    // 눈 (방향)
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px + (S.dir > 0 ? 3 : -6), py - 48 - bob, 3, 3);
+  }
+
+  ctx.restore();
+}
+
+/* ============================================================================
+   11. 메인 루프
+============================================================================ */
+let lastTs = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+
+  if (inGame && !paused) {
+    // 시간 경과 (하루 10분 = 24시간)
+    advanceMinutes(dt * CFG.GAME_MIN_PER_REAL_SEC * settings.timeScale);
+
+    // 주식 가격 3초마다 변동
+    stockTickAccum += dt;
+    if (stockTickAccum >= 3.0) {
+      stockTickAccum = 0;
+      tickStocks();
+    }
+
+    // 좌우 이동
+    const map = S.inHouse ? HOUSE_INTERIOR : ZONES[S.zone];
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir !== 0) {
+      S.dir = dir;
+      S.x += dir * getMoveSpeed() * dt;
+      walkCycle += dt * (isSlowed() ? 6 : 11);
+      if (S.carOwned && !S.inHouse) S.carCondition = clamp(S.carCondition - dt * 0.25, 0, 100);
+    } else {
+      walkCycle = 0;
+    }
+
+    // 구역 경계 이동 처리
+    if (S.inHouse) {
+      S.x = clamp(S.x, 30, map.width - 30);
+    } else {
+      if (S.x > map.width - 15) {
+        if (S.zone < ZONES.length - 1) {
+          S.zone += 1; S.x = 32;
+          showToast(`➡️ ${ZONES[S.zone].name} 진입`);
+        } else {
+          S.x = map.width - 15;
+        }
+      } else if (S.x < 15) {
+        if (S.zone > 0) {
+          S.zone -= 1; S.x = ZONES[S.zone].width - 32;
+          showToast(`⬅️ ${ZONES[S.zone].name} 진입`);
+        } else {
+          S.x = 15;
+        }
+      }
+    }
+
+    // 가장 가까운 상호작용 대상 찾기
+    const activeMap = S.inHouse ? HOUSE_INTERIOR : ZONES[S.zone];
+    nearestSpot = null;
+    let bestDist = 66;
+    for (const sp of activeMap.spots) {
+      const d = Math.abs(S.x - sp.x);
+      if (d < bestDist) { bestDist = d; nearestSpot = sp; }
+    }
+
+    const banner = document.getElementById('interact-banner');
+    const actBtn = document.getElementById('btn-act');
+    if (nearestSpot) {
+      banner.textContent = `${nearestSpot.icon} ${nearestSpot.label} 이용하기`;
+      banner.classList.add('show');
+      actBtn.textContent = `${nearestSpot.icon} ${nearestSpot.label}`;
+    } else {
+      banner.classList.remove('show');
+      actBtn.textContent = '상호작용';
+    }
+
+    updateHUD();
+  }
+
+  if (inGame) renderScene();
+}
+
+resizeCanvas();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
